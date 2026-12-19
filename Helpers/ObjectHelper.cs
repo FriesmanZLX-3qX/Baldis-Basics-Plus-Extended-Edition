@@ -1,0 +1,191 @@
+﻿using BaldisBasicsPlusExtendedEdition.Cache;
+using BaldisBasicsPlusExtendedEdition.Game;
+using BepInEx;
+using MTM101BaldAPI;
+using MTM101BaldAPI.AssetTools;
+using MTM101BaldAPI.ObjectCreation;
+using MTM101BaldAPI.Reflection;
+using MTM101BaldAPI.Registers;
+using PlusStudioLevelFormat;
+using PlusStudioLevelLoader;
+using System.IO;
+using UnityEngine;
+namespace BaldisBasicsPlusExtendedEdition.Helpers;
+
+public static class ObjectHelper
+{
+    public static Color extendedClassCol = Color.HSVToRGB(0.8084f, 0.6649f, 0.7490f);
+    public static GameObject CreatePrefab(string name, bool setActive)
+    {
+        GameObject gameObject = new(name);
+        gameObject.ConvertToPrefab(setActive: setActive);
+        return gameObject;
+    }
+
+    public static T CreatePrefab<T>(string name, string key, int variant = 1) where T : MonoBehaviour, IPrefab
+    {
+        GameObject me = new(name);
+        me.ConvertToPrefab(true);
+        T pre = me.AddComponent<T>();
+        pre.InitializePrefab(variant);
+        ObjectCache.Objects.Add(key, me);
+        return pre;
+    }
+
+    public static GameObject SetSprite(this GameObject obj, Sprite sprite)
+    {
+        obj.GetOrAddComponent<SpriteRenderer>().sprite = sprite;
+        obj.layer = LayerMask.NameToLayer("Billboard");
+        obj.GetComponent<SpriteRenderer>().material = ObjectCreators.SpriteMaterial;
+        return obj;
+    }
+
+    public static RoomFunctionContainer CreateClassFunctionContainer(string name, string posterName, string activityTitle, string activityDesc, int titleHeight = 174, int descHeight = 78)
+    {
+        RoomFunctionContainer container = Object.Instantiate<RoomFunctionContainer>(AssetHelper.LoadAsset<RoomFunctionContainer>("ClassRoomFunction_MathMachine"));
+        container.gameObject.ConvertToPrefab(true);
+        container.name = name;
+        ChalkboardBuilderFunction function = container.GetComponents<ChalkboardBuilderFunction>()[1];
+        PosterObject poster = Object.Instantiate<PosterObject>(function.GetChalkboard());
+        poster.name = posterName;
+        poster.textData[0].textKey = activityTitle;
+        poster.textData[1].textKey = activityDesc;
+        IntVector2 position1 = poster.textData[0].position;
+        IntVector2 position2 = poster.textData[1].position;
+        position1.z = titleHeight;
+        position2.z = descHeight;
+        poster.textData[0].position = position1;
+        poster.textData[1].position = position2;
+        poster.textData[1].textKey = activityDesc;
+        return container;
+    }
+
+    public static PosterObject SetChalkboard(this ChalkboardBuilderFunction func, PosterObject poster)
+    {
+        WeightedPosterObject[] setTo = new WeightedPosterObject[1];
+        WeightedPosterObject[] weightedPosterObjectArray = setTo;
+        WeightedPosterObject weightedPosterObject = new()
+        {
+            selection = poster,
+            weight = 100
+        };
+        weightedPosterObjectArray[0] = weightedPosterObject;
+        ((object)func).ReflectionSetVariable("chalkBoards", (object)setTo);
+        return poster;
+    }
+
+    public static PosterObject GetChalkboard(this ChalkboardBuilderFunction func)
+    {
+        return ((WeightedPosterObject[])((object)func).ReflectionGetVariable("chalkBoards"))[0].selection;
+    }
+
+    public static GameObject Instantiate(this GameObject original)
+    {
+        return Object.Instantiate(original);
+    }
+
+    public static Material CreateMapMaterial(string name, Texture2D mapBg)
+    {
+        Material mapMat = new(AssetHelper.LoadAsset<Material>("MapTile_Standard"));
+        mapMat.SetTexture("_MapBackground", mapBg);
+        mapMat.shaderKeywords = ["_KEYMAPSHOWBACKGROUND_ON"];
+        mapMat.name = name;
+        return mapMat;
+    }
+
+    public static Animator CreateActivityWallSign(string name, Sprite right, Sprite left)
+    {
+        Animator doorSign = GameObject.Instantiate(AssetHelper.LoadAsset<Animator>("ActivityExteriorSign_MathMachine"));
+        doorSign.gameObject.ConvertToPrefab(true);
+        doorSign.name = name;
+        SpriteRenderer[] spriteRenderers = doorSign.GetComponentsInChildren<SpriteRenderer>();
+        spriteRenderers[0].sprite = right;
+        spriteRenderers[1].sprite = left;
+        return doorSign;
+    }
+
+    public static T CreateEntity<T>(EntityBuilder builder, int variant = 1) where T : MonoBehaviour, IPrefab
+    {
+        Entity entity = builder.Build();
+
+        T prefabComponent = entity.gameObject.AddComponent<T>();
+
+        ObjectCache.Entities.Add(entity.name, entity);
+
+        return prefabComponent;
+    }
+
+    public static void LoadRoom(out ExtendedRoomAsset asset, string path, bool keepTextures, float windowChance = 0f, WindowObject @object = null, bool addPadding = false)
+    {
+        asset = null;
+        string ok = AssetLoader.GetModPath(ExtendedPlugin.Instance);
+        string pather = Path.Combine(ok, path);
+        if (!File.Exists(pather))
+        {
+            throw new DirectoryNotFoundException($"{pather} could not be found.");
+        }
+        using BinaryReader reader = new(File.OpenRead(pather));
+        BaldiRoomAsset formatAsset = BaldiRoomAsset.Read(reader);
+        asset = LevelImporter.CreateRoomAsset(formatAsset, addPadding);
+        asset.keepTextures = keepTextures;
+        if (windowChance != 0f)
+            asset.windowChance = windowChance;
+        if (asset.windowObject != null)
+            asset.windowObject = @object;
+    }
+
+    public static ItemObject CreateItem<T>(string nameKey, string descKey, string enumName,
+           string smallSpriteKey, string largeSpriteKey, int generatorCost, int price,
+           ItemFlags flags = ItemFlags.None, string[] tags = null, ItemMetaData itemMeta = null, int variant = 1) where T : Item
+    {
+        tags ??= [];
+        bool isGenericItem = !flags.HasFlag(ItemFlags.MultipleUse) || (itemMeta == null && flags.HasFlag(ItemFlags.MultipleUse));
+
+        ItemBuilder itemBuilder = new ItemBuilder(ExtendedPlugin.Instance.Info)
+            .SetNameAndDescription(nameKey, descKey)
+            .SetEnum(enumName)
+            .SetSprites(AssetCache.sprites[smallSpriteKey], AssetCache.sprites[largeSpriteKey])
+            .SetGeneratorCost(generatorCost)
+            .SetShopPrice(price)
+            .SetItemComponent<T>();
+
+        if (itemMeta == null) itemBuilder.SetMeta(flags, tags);
+        else itemBuilder.SetMeta(itemMeta);
+
+        ItemObject itemObject = itemBuilder.Build();
+
+        T item = (T)itemObject.item;
+
+        if (item is IPrefab prefab)
+        {
+            prefab.InitializePrefab(variant);
+        }
+
+        if (isGenericItem)
+        {
+            ObjectCache.ItemObjects.Add(enumName, itemObject);
+        }
+
+        return itemObject;
+    }
+
+    public static PosterObject CreatePosterObject(string key, Texture2D tex, PosterTextData[] data)
+    {
+        PosterObject poster = ObjectCreators.CreatePosterObject(tex, data);
+        ObjectCache.Posters.Add(key, poster);
+        return poster;
+    }
+
+    public static T CreateStructureBuilder<T>(string name, string key, int variant = 1) where T : StructureBuilder
+    {
+        GameObject obj = new(name);
+        obj.ConvertToPrefab(true);
+        T component = obj.AddComponent<T>();
+        if (component is IPrefab prefab)
+        {
+            prefab.InitializePrefab(variant);
+        }
+        ObjectCache.Structures.Add(key, component);
+        return component;
+    }
+}
