@@ -1,0 +1,253 @@
+﻿using BaldisBasicsPlusExtendedEdition.Cache;
+using BaldisBasicsPlusExtendedEdition.Game.Activities;
+using BaldisBasicsPlusExtendedEdition.Helpers;
+using MTM101BaldAPI;
+using PlusStudioLevelLoader;
+using UnityEngine;
+using MTM101BaldAPI.ObjectCreation;
+using BaldisBasicsPlusExtendedEdition.Game.Objects.Projectiles;
+using BaldisBasicsPlusExtendedEdition.Game.Items;
+using MTM101BaldAPI.Registers;
+using HarmonyLib;
+using BaldisBasicsPlusExtendedEdition.Game.Objects.Effects;
+using System.IO;
+using MTM101BaldAPI.AssetTools;
+using System.Collections.Generic;
+using BaldisBasicsPlusExtendedEdition.Generation.Data;
+using BaldisBasicsPlusExtendedEdition.Game.Objects;
+using BaldisBasicsPlusExtendedEdition.Game.Structures;
+using PlusLevelStudio.Editor;
+using System.Linq;
+namespace BaldisBasicsPlusExtendedEdition.Managers;
+
+internal static class GameManager
+{
+    private static ItemObject dieItem;
+    private static ExtendedRoomAsset ExtendedClass1;
+    private static DieProjectile die;
+    private static List<PotentialItemGenerationData> potentialItemGenerationData = [];
+    private static List<PosterGenerationData> posterGenerationData = [];
+    private static List<ForcedStructureGenerationData> forcedStructureGenerationData = [];
+    internal static void Initialize()
+    {
+        InitializeObjects();
+        InitializeRooms();
+        InitializeEffects();
+        InitializeItems();
+        InitializeEntities();
+        InitializePosters();
+        DeserializeData();
+        GeneratorManagement.Register(ExtendedPlugin.Instance, GenerationModType.Addend, GenerateObjects);
+    }
+
+    private static void InitializeObjects()
+    {
+        #region Extended Math Machine
+        MathMachine machine = Object.Instantiate(AssetHelper.LoadAsset<MathMachine>("MathMachine"));
+        GameObject obj = machine.gameObject;
+        obj.ConvertToPrefab(true);
+        obj.name = "ExtendedMathMachine";
+        ExtendedMathMachine extendedMathMachine = obj.SwapComponent<MathMachine, ExtendedMathMachine>(true);
+        extendedMathMachine.InitializePrefab(1);
+        ObjectCache.Objects.Add("extended_math_machine", obj);
+        LevelLoaderPlugin.Instance.activityAliases.Add("ext_math_machine", (Activity)extendedMathMachine);
+        #endregion
+
+        #region Projectiles
+        ObjectHelper.CreatePrefab<DieProjectile>("DieProjectile", "die_projectile");
+        #endregion
+
+        #region Basic Objects
+        ObjectHelper.CreatePrefab<StarOrb>("StarOrb", "starOrbPre");
+        #endregion
+
+        #region Structures
+        ObjectHelper.CreateStructureBuilder<Structure_StarOrbSpawner>("StarOrbSpawner", "StarOrbSpawner");
+        #endregion
+    }
+
+    private static void InitializeItems()
+    {
+        dieItem = ObjectHelper.CreateItem<DieItem>("ThrowableDie_Name", "ThrowableDie_Desc", "ThrowableDie", "die_small", "die_large", 300, 600, ItemFlags.None, ["die"]);
+        LevelLoaderPlugin.Instance.itemObjects.Add("throwable_die", dieItem);
+    }
+
+    private static void InitializeEntities()
+    {
+        die = ObjectHelper.CreateEntity<DieProjectile>(new EntityBuilder().SetName("DieProjectile").AddDefaultRenderBaseFunction(AssetCache.sprites["die_object"]).AddTrigger(1f).SetLayerCollisionMask((LayerMask)2113541));
+    }
+
+    private static void InitializePosters()
+    {
+        ObjectHelper.CreatePosterObject("hnt_extendedmathmachine", AssetCache.textures["poster_hnt_extendedmathmachine"], []);
+        LevelLoaderPlugin.Instance.posterAliases.Add("hnt_extendedmathMachine", ObjectCache.Posters["hnt_extendedmathmachine"]);
+    }
+
+    private static void InitializeRooms()
+    {
+        #region Extended Class
+        LevelLoaderPlugin.Instance.roomTextureAliases.Add("ExtendedClass_Floor", AssetCache.textures["ext_extendedclass_floor"]);
+        LevelLoaderPlugin.Instance.roomTextureAliases.Add("ExtendedClass_Wall", AssetCache.textures["ext_extendedclass_wall"]);
+        LevelLoaderPlugin.Instance.roomTextureAliases.Add("ExtendedClass_Ceiling", AssetCache.textures["ext_extendedclass_ceiling"]);
+        StandardDoorMats extendedDoorMat = ObjectCreators.CreateDoorDataObject("ExtendedClass_DoorMats", AssetCache.textures["ext_door_open"], AssetCache.textures["ext_door_closed"]);
+        RoomSettings Ext_Class_Settings = new(RoomCategory.Class, RoomType.Room, ObjectHelper.extendedClassCol, extendedDoorMat, ObjectHelper.CreateMapMaterial("ExtendedClassBG", AssetCache.textures["ext_class_bg"]));
+        LevelLoaderPlugin.Instance.roomSettings.Add("ExtendedClass", Ext_Class_Settings);
+        #endregion
+
+        #region RBPL Assignments
+        ObjectHelper.LoadRoom(out ExtendedClass1, "Assets/Rooms/extendedclass_1.rbpl", true);
+        #endregion
+    }
+
+    private static void DeserializeData()
+    {
+        potentialItemGenerationData = DataLoader.LoadDirectory<PotentialItemGenerationData>("Items");
+        posterGenerationData = DataLoader.LoadDirectory<PosterGenerationData>("Posters");
+        forcedStructureGenerationData = DataLoader.LoadDirectory<ForcedStructureGenerationData>("Structures/Forced");
+    }
+
+    private static void InitializeEffects()
+    {
+        BaseEffect.RegisterEffect<SpeedyEffect>();
+        BaseEffect.RegisterEffect<SlowdownEffect>();
+        BaseEffect.RegisterEffect<SquishEffect>();
+        BaseEffect.RegisterEffect<TeleportEffect>();
+        BaseEffect.RegisterEffect<FlipEffect>();
+    }
+
+    private static void GenerateObjects(string floorName, int num, SceneObject scene)
+    {
+            CustomLevelObject[] objects = scene.GetCustomLevelObjects();
+            for (int i = 0; i < objects.Length; i++)
+            {
+                CustomLevelObject level = objects[i];
+                if (level.IsModifiedByMod(ExtendedPlugin.Instance.Info)) continue;
+                foreach (PotentialItemGenerationData data in potentialItemGenerationData)
+                {
+                    if (!data.enabled || data.weight < 0) continue;
+                    ItemObject itm = data.Instance;
+                    if (itm is null)
+                    {
+                        Debug.LogWarning($"failed to load {data} because the itemObject is null.");
+                        continue;
+                    }
+                    if (data.bannedFloors.Contains("none"))
+                    {
+                        level.potentialItems = level.potentialItems.AddToArray(new()
+                        {
+                            selection = itm,
+                            weight = data.weight
+                        });
+                        break;
+                    }
+
+                    else foreach (string ok in data.bannedFloors)
+                    {
+                        if (!floorName.StartsWith(ok))
+                        {
+                            level.potentialItems = level.potentialItems.AddToArray(new()
+                            {
+                                selection = itm,
+                                weight = data.weight
+                            });
+                        }
+                    }
+                }
+
+                foreach (PosterGenerationData data in posterGenerationData)
+                {
+                    if (!data.enabled || data.weight <= 0) continue;
+                    if (!ObjectCache.Posters.TryGetValue(data.poster, out PosterObject poster))
+                    {
+                        Debug.LogWarning($"failed finding {data.poster} because it is not listed in the dictionary."); continue;
+                    }
+                    if (data.bannedFloors.Contains("none"))
+                    {
+                        level.posters = level.posters.AddToArray(new()
+                        {
+                            selection = poster,
+                            weight = data.weight
+                        });
+                        break;
+                    }
+                    else foreach (string real in data.bannedFloors)
+                    {   
+                        if (!floorName.StartsWith(real))
+                        {
+                            level.posters = level.posters.AddToArray(new()
+                            {
+                                selection = poster,
+                                weight = data.weight
+                            });
+                        }
+                    }
+                }
+
+            foreach (ForcedStructureGenerationData data in forcedStructureGenerationData) ///why are you tough to beat
+            {
+                if (!data.enabled) continue;
+                if (!ObjectCache.Structures.TryGetValue(data.prefab, out StructureBuilder builder))
+                {
+                    Debug.LogWarning($"failed finding {data.prefab} because it is not listed in the dictionary.");
+                    continue;
+                }
+                if (data.bannedFloors.Contains("none"))
+                {
+                    level.forcedStructures = level.forcedStructures.AddToArray(new()
+                    {
+                        prefab = builder,
+                        parameters = new()
+                        {
+                            minMax = [new(data.min, data.max)]
+                        }
+                    });
+                    break;
+                }
+
+                bool isBanned = data.bannedFloors.Any(floor => floor switch
+                {
+                    "Factory" => level.type == LevelType.Factory,
+                    "Maintenance" => level.type == LevelType.Maintenance,
+                    "Laboratory" => level.type == LevelType.Laboratory,
+                    _ => floorName.StartsWith(floor)
+                });
+
+                if (!isBanned)
+                {
+                    level.forcedStructures = level.forcedStructures.AddToArray(new()
+                    {
+                        prefab = builder,
+                        parameters = new()
+                        {
+                            minMax = [new(data.min, data.max)]
+                        }
+                    });
+                }
+            }
+
+                scene.shopItems = scene.shopItems.AddToArray(new()
+                {
+                    selection = dieItem,
+                    weight = 100
+                });
+                scene.mapPrice = 100;
+                for (int j = 0; j < level.roomGroup.Length; j++)
+                {
+                    RoomGroup group = level.roomGroup[j];
+                    if (group.name == RoomCategory.Class.ToString() || group.name == RoomCategory.Class.ToStringExtended())
+                    {
+                        if (num >= 2)
+                        {
+                            group.potentialRooms = group.potentialRooms.AddToArray(new()
+                            {
+                                selection = ExtendedClass1,
+                                weight = 200
+                            });
+                        }
+                    }
+                }
+                level.MarkAsModifiedByMod(ExtendedPlugin.Instance.Info);
+            }
+        scene.MarkAsNeverUnload();
+    }
+}

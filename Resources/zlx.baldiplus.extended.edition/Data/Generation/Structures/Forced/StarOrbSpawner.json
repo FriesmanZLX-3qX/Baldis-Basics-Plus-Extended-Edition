@@ -1,0 +1,7 @@
+{
+    "prefab": "StarOrbSpawner",
+    "min": 100,
+    "max": 150,
+    "bannedFloors": ["F1", "F2", "F3", "Laboratory", "Factory"],
+    "enabled": true
+}

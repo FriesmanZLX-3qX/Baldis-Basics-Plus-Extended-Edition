@@ -1,0 +1,6 @@
+{
+    "prefab": "ThrowableDie",
+    "weight": 200,
+    "bannedFloors": ["F1"],
+    "enabled": true
+}
