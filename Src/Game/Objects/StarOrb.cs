@@ -5,6 +5,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using MTM101BaldAPI.PlusExtensions;
 using System.Collections;
+using BaldisBasicsPlusExtendedEdition.Patches;
 namespace BaldisBasicsPlusExtendedEdition.Game.Objects
 {
     public class StarOrb : MonoBehaviour, IPrefab
@@ -109,16 +110,33 @@ namespace BaldisBasicsPlusExtendedEdition.Game.Objects
 
         private void TeleportEntity(Entity e)
         {
-            lock (this) ///anyway is this even necessary hahaha
+            List<RoomController> rooms = Singleton<CoreGameManager>.Instance.GetPlayer(0).ec.rooms;
+            List<Cell> cells = [];
+            foreach (RoomController room in rooms)
             {
-                List<Cell> cells = Singleton<CoreGameManager>.Instance.GetPlayer(0).ec.rooms[Random.Range(0, Singleton<CoreGameManager>.Instance.GetPlayer(0).ec.rooms.Count)].AllEntitySafeCellsNoGarbage();
-                Cell _IChoose = cells[Random.Range(0, cells.Count)];
-                e.Teleport(_IChoose.RandomCenterWorldPosition);
-                
-                _tempEntityAudMan = e.gameObject.GetComponent<PropagatedAudioManager>();
-                if (_tempEntityAudMan is null) return;
-                _tempEntityAudMan.PlaySingle(AssetCache.soundObjs["teleport"]);
+                IEnumerable<Cell> crazy = (IEnumerable<Cell>)room.AllEntitySafeCellsNoGarbage();
+                if (crazy is not null)
+                {
+                    cells.AddRange(crazy);
+                }
+                else
+                {
+                    foreach (Cell cell in room.cells)
+                    {
+                        if (cell == null || cell.room == null || cell.Null) continue;
+                        cells.Add(cell);
+                    }
+                }
             }
+            if (cells.Count <= 0)
+            {
+                return;
+            }
+            Cell _IChoose = cells[Random.Range(0, cells.Count)];
+            e.Teleport(_IChoose.RandomCenterWorldPosition);
+            _tempEntityAudMan = e.gameObject.GetComponentInChildren<PropagatedAudioManager>() ?? e.gameObject.GetComponent<PropagatedAudioManager>();
+            if (_tempEntityAudMan is null) return;
+            _tempEntityAudMan.PlaySingle(AssetCache.soundObjs["teleport"]);
         }
     }
 }

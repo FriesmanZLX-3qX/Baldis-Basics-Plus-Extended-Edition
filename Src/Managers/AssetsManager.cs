@@ -10,6 +10,7 @@ internal static class AssetsManager
     private static readonly string studio = "Compats/LevelStudio/UI/";
     private static readonly string items = "Assets/Textures/Items/";
     private static readonly string effectPath = "Assets/Audio/Effects/";
+    private static readonly string mp4s = "Assets/Videos/";
     public static void Initialize()
     {
         #region Textures and Sprites
@@ -33,10 +34,17 @@ internal static class AssetsManager
         AssetHelper.AddSprite("die_object", new(0.5f, 0f), 40f, items, "Die_Large.png");
         AssetHelper.AddTexture("poster_hnt_extendedmathmachine", textures, "Posters/hnt_extendedmathmachine.png");
         AssetHelper.AddSprite("starOrb", new(0.5f, 0.5f), 45f, textures, "StarOrb.png");
+        AssetHelper.AddSprite("editor_starOrb", new(0.5f, 0.5f), 50f, studio, "structure_starOrb.png");
+        AssetHelper.AddTexture("oldLibraryWall", textures, "Rooms/Walls/LibraryWall.png");
+        AssetHelper.AddSprite("editor_oldlibrary", new(0.5f, 0.5f), 50f, studio, "room_oldlib.png");
+        AssetHelper.AddVideo("viewer_mail", mp4s, "ViewerMail.mp4");
+        AssetHelper.AddSprite("viewerMailSticker", new(0.5f, 0.5f), 45f, textures, "Sticker_ViewerMail.png");
         #endregion
+
         #region Sounds
         AssetHelper.AddSoundObjectDirect((effectPath + "Ext_Heavenly.wav"), "ext_heavenly_loopable", "Sfx_Heavenly", SoundType.Effect, color: UnityEngine.Color.white);
         #endregion
+
         AssetHelper.Localize();
     }
 }

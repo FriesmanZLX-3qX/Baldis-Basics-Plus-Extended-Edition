@@ -10,14 +10,12 @@ using BaldisBasicsPlusExtendedEdition.Game.Items;
 using MTM101BaldAPI.Registers;
 using HarmonyLib;
 using BaldisBasicsPlusExtendedEdition.Game.Objects.Effects;
-using System.IO;
-using MTM101BaldAPI.AssetTools;
 using System.Collections.Generic;
 using BaldisBasicsPlusExtendedEdition.Generation.Data;
 using BaldisBasicsPlusExtendedEdition.Game.Objects;
 using BaldisBasicsPlusExtendedEdition.Game.Structures;
-using PlusLevelStudio.Editor;
 using System.Linq;
+using BaldisBasicsPlusExtendedEdition.Game;
 namespace BaldisBasicsPlusExtendedEdition.Managers;
 
 internal static class GameManager
@@ -28,6 +26,8 @@ internal static class GameManager
     private static List<PotentialItemGenerationData> potentialItemGenerationData = [];
     private static List<PosterGenerationData> posterGenerationData = [];
     private static List<ForcedStructureGenerationData> forcedStructureGenerationData = [];
+    private static ViewerMailStickerData viewerMailSticker;
+    private static List<PotentialStickerData> potentialStickerData = [];
     internal static void Initialize()
     {
         InitializeObjects();
@@ -36,6 +36,8 @@ internal static class GameManager
         InitializeItems();
         InitializeEntities();
         InitializePosters();
+        InitializeVideos();
+        InitializeStickers();
         DeserializeData();
         GeneratorManagement.Register(ExtendedPlugin.Instance, GenerationModType.Addend, GenerateObjects);
     }
@@ -59,6 +61,7 @@ internal static class GameManager
 
         #region Basic Objects
         ObjectHelper.CreatePrefab<StarOrb>("StarOrb", "starOrbPre");
+        LevelLoaderPlugin.Instance.basicObjects.Add("StarOrb", ObjectCache.Objects["starOrbPre"]);
         #endregion
 
         #region Structures
@@ -94,9 +97,40 @@ internal static class GameManager
         LevelLoaderPlugin.Instance.roomSettings.Add("ExtendedClass", Ext_Class_Settings);
         #endregion
 
+        #region Old Library
+        LevelLoaderPlugin.Instance.roomTextureAliases.Add("OldLibraryWall", AssetCache.textures["oldLibraryWall"]);
+        RoomSettings LibrarySettings = new(RoomCategory.Special, RoomType.Room, LevelLoaderPlugin.Instance.roomSettings["library"].color, AssetHelper.LoadAsset<StandardDoorMats>("ClassDoorSet"), LevelLoaderPlugin.Instance.roomSettings["library"].mapMaterial);
+        LevelLoaderPlugin.Instance.roomSettings.Add("OldLibrary", LibrarySettings);
+        RoomFunctionContainer LibraryFunctionContainer = ObjectHelper.CreateHighCeilingRoomFunctionContainer("OldLibraryRoomFunction", AssetCache.textures["oldLibraryWall"], LevelLoaderPlugin.Instance.roomTextureAliases["Ceiling"]);
+        SilenceRoomFunction _neededFunction = LibraryFunctionContainer.gameObject.AddComponent<SilenceRoomFunction>();
+        (AccessTools.Field(typeof(RoomFunctionContainer), "functions").GetValue(LibraryFunctionContainer) as List<RoomFunction>).Add(_neededFunction);
+        LevelLoaderPlugin.Instance.roomSettings["OldLibrary"].container = LibraryFunctionContainer;
+        #endregion d
         #region RBPL Assignments
         ObjectHelper.LoadRoom(out ExtendedClass1, "Assets/Rooms/extendedclass_1.rbpl", true);
         #endregion
+    }
+
+    private static void InitializeStickers()
+    {
+        viewerMailSticker = ObjectHelper.CreateNewSticker(new StickerBuilder<ViewerMailStickerData>(ExtendedPlugin.Instance.Info)
+            .SetSprite(AssetCache.sprites["viewerMailSticker"])
+            .SetDuplicateOddsMultiplier(0.4f)
+            .SetTags("ViewerMail")
+            .SetEnum(EnumHolder.ViewerMail)
+            .SetEnum("ViewerMail"));
+        EnumHolder.ViewerMail = viewerMailSticker.sticker;
+        ObjectCache.Stickers["viewer_mail"] = EnumHolder.ViewerMail;
+        LevelLoaderPlugin.Instance.stickerAliases.Add("viewer_mail", EnumHolder.ViewerMail);
+            
+    }
+
+    private static void InitializeVideos()
+    {
+        GameObject video1 = new("ViewerMailDoNotDestroy");
+        video1.AddComponent<ViewerMailController>();
+        Object.DontDestroyOnLoad(video1);
+        ObjectCache.Objects.Add("viewerMailObject", video1);
     }
 
     private static void DeserializeData()
@@ -104,6 +138,7 @@ internal static class GameManager
         potentialItemGenerationData = DataLoader.LoadDirectory<PotentialItemGenerationData>("Items");
         posterGenerationData = DataLoader.LoadDirectory<PosterGenerationData>("Posters");
         forcedStructureGenerationData = DataLoader.LoadDirectory<ForcedStructureGenerationData>("Structures/Forced");
+        potentialStickerData = DataLoader.LoadDirectory<PotentialStickerData>("Stickers");
     }
 
     private static void InitializeEffects()
@@ -223,6 +258,13 @@ internal static class GameManager
                         }
                     });
                 }
+            }
+
+            foreach (PotentialStickerData data in potentialStickerData)
+            {
+                if (data.weight <= 0 || !data.enabled) continue;
+                if (!ObjectCache.Stickers.TryGetValue(data.Enum, out Sticker val)) continue;
+                scene.potentialStickers.AddToArray(new(val, data.weight));
             }
 
                 scene.shopItems = scene.shopItems.AddToArray(new()

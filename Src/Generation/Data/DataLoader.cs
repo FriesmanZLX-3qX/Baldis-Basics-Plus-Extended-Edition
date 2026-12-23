@@ -26,7 +26,11 @@ namespace BaldisBasicsPlusExtendedEdition.Generation.Data
                     string json = File.ReadAllText(file);
                     T entry = JsonConvert.DeserializeObject<T>(json);
                     if (entry != null) data.Add(entry);
-                    else Debug.LogWarning($"Deserializing {file} failed: entry is null");
+                    else
+                    {
+                        Debug.LogWarning($"Deserializing {file} failed: entry is null");
+                        continue;
+                    }
                 }
                 catch (Exception ex)
                 {

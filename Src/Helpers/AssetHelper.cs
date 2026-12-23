@@ -58,4 +58,12 @@ public static class AssetHelper //the class to help me use my brains
     {
         AssetLoader.LoadLocalizationFolder(Path.Combine(AssetLoader.GetModPath(ExtendedPlugin.Instance), path), lan);
     }
+
+    public static VideoData AddVideo(string key, params string[] path)
+    {
+        string full = Path.Combine(AssetLoader.GetModPath(ExtendedPlugin.Instance), Path.Combine(path));
+        VideoData video = new(full);
+        AssetCache.videos.Add(key, video);
+        return video;
+    }
 }

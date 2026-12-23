@@ -1,6 +1,6 @@
 ﻿using BaldisBasicsPlusExtendedEdition.Cache;
 using BaldisBasicsPlusExtendedEdition.Game;
-using BepInEx;
+using HarmonyLib;
 using MTM101BaldAPI;
 using MTM101BaldAPI.AssetTools;
 using MTM101BaldAPI.ObjectCreation;
@@ -8,8 +8,10 @@ using MTM101BaldAPI.Reflection;
 using MTM101BaldAPI.Registers;
 using PlusStudioLevelFormat;
 using PlusStudioLevelLoader;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.UI;
 namespace BaldisBasicsPlusExtendedEdition.Helpers;
 
 public static class ObjectHelper
@@ -187,5 +189,97 @@ public static class ObjectHelper
         }
         ObjectCache.Structures.Add(key, component);
         return component;
+    }
+
+    public static RoomFunctionContainer CreateHighCeilingRoomFunctionContainer(string name, Texture2D wallTextureBecauseFinalLayerShouldBeReplaced, Texture2D ceiling, bool keepAmbience = true)
+    {
+        RoomFunctionContainer container = Object.Instantiate<RoomFunctionContainer>(AssetHelper.LoadAsset<RoomFunctionContainer>("CafeteriaRoomFunction"));
+        container.gameObject.ConvertToPrefab(true);
+        container.name = name;
+        List<RoomFunction> functions = AccessTools.Field(typeof(RoomFunctionContainer), "functions").GetValue(container) as List<RoomFunction>;
+        NanaPeelRoomFunction nana = container.GetComponent<NanaPeelRoomFunction>();
+        if (nana != null)
+        {
+            functions.Remove(nana);
+            Object.Destroy(nana);
+        }
+
+        if (!keepAmbience)
+        {
+            AmbienceRoomFunction ambience = container.GetComponent<AmbienceRoomFunction>();
+            if (ambience != null)
+            {
+                functions.Remove(ambience);
+                Object.Destroy(ambience);
+            }
+        }
+
+        Material standard = AssetHelper.LoadAsset<Material>("WhiteBricksSmall");
+
+        Transform _top = container.transform.Find("Skybox_Top");
+        if (_top)
+        {
+            MeshRenderer[] renderers = _top.GetComponentsInChildren<MeshRenderer>(true);
+            foreach (MeshRenderer mesh in renderers)
+            {
+                string matString = mesh.sharedMaterial?.name;
+
+                if (matString == "BlackTexture")
+                {
+                    Material big = new(mesh.sharedMaterial)
+                    {
+                        mainTexture = ceiling
+                    };
+                    big.SetColor("_TextureColor", new(1f, 1f, 1f, 1f));
+                    mesh.material = big;
+                    continue;
+                }
+
+                if (matString == "WallFade")
+                {
+                    Material replace = new(standard)
+                    {
+                        mainTexture = wallTextureBecauseFinalLayerShouldBeReplaced
+                    };
+
+                    mesh.material = replace;
+                    replace.SetColor("_TextureColor", new(1f, 1f, 1f, 1f));
+                    replace.SetTexture("_LightMap", Texture2D.whiteTexture);
+                    continue;
+                }
+            }
+        }
+
+        return container;
+    }
+
+    public static Canvas CreateCanvas(bool setGlobalCam, float planeDistance = 0.31f)
+    {
+        GameObject @object = new("Canvas")
+        {
+            layer = LayerMask.NameToLayer("UI")
+        };
+        Canvas canvas = @object.AddComponent<Canvas>();
+        CanvasScaler scaler = @object.AddComponent<CanvasScaler>();
+        @object.AddComponent<GraphicRaycaster>();
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
+        scaler.referencePixelsPerUnit = 1f;
+        scaler.referenceResolution = new(480f, 360f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.scaleFactor = 1f;
+        Traverse.Create(@object.AddComponent<global::PlaneDistance>()).Field("planeDistance").SetValue((object)planeDistance);
+        canvas.planeDistance = planeDistance;
+        if (setGlobalCam) canvas.worldCamera = Singleton<GlobalCam>.Instance.Cam;
+        if (canvas.worldCamera is null) return null;
+        return canvas;
+    }
+
+    public static T CreateNewSticker<T>(StickerBuilder<T> builder, int variant = 1) where T : ExtendedStickerData, IPrefab, new()
+    {
+        T result = builder.Build();
+        result.InitializePrefab(variant);
+        return result;
     }
 }
