@@ -1,5 +1,5 @@
 {
-    "prefab": "ViewerMail",
+    "Enum": "ViewerMail",
     "weight": 400,
     "enabled": true
 }

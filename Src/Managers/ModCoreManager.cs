@@ -1,4 +1,5 @@
-﻿using BaldisBasicsPlusExtendedEdition.Compatibility;
+﻿using BaldisBasicsPlusExtendedEdition.Cache;
+using BaldisBasicsPlusExtendedEdition.Compatibility;
 using BepInEx.Bootstrap;
 using MTM101BaldAPI.Registers;
 
@@ -9,9 +10,9 @@ internal static class ModCoreManager
     public static void StartInitialize()
     {
         AssetsManager.Initialize();
+        ModCoreManager.CustomMainMenuCompat();
         LoadingEvents.RegisterOnAssetsLoaded(ExtendedPlugin.Instance.Info, GameManager.Initialize, LoadingEventOrder.Pre);
         LoadingEvents.RegisterOnAssetsLoaded(ExtendedPlugin.Instance.Info, OnStudioLoaded, LoadingEventOrder.Post);
-        LoadingEvents.RegisterOnAssetsLoaded(ExtendedPlugin.Instance.Info, VanillaRetriever.Initialize, LoadingEventOrder.Start);
     }
 
     private static void OnStudioLoaded()
@@ -19,6 +20,14 @@ internal static class ModCoreManager
         if (Chainloader.PluginInfos.ContainsKey("mtm101.rulerp.baldiplus.levelstudio"))
         {
             LevelStudioCompatibility.Initialize();
+        }
+    }
+
+    private static void CustomMainMenuCompat()
+    {
+        if (Chainloader.PluginInfos.ContainsKey("pixelguy.pixelmodding.baldiplus.custommainmenusapi"))
+        {
+            CustomMainMenusAPI.MainMenuObject.CreateMenuObject("ExtendedEdition_MainMenu", AssetCache.sprites["titleScreen"]);
         }
     }
 }

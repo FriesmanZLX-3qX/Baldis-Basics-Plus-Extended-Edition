@@ -1,6 +1,7 @@
 ﻿using BaldisBasicsPlusExtendedEdition.Cache;
 using BaldisBasicsPlusExtendedEdition.Game;
 using HarmonyLib;
+using MonoMod.Utils;
 using MTM101BaldAPI;
 using MTM101BaldAPI.AssetTools;
 using MTM101BaldAPI.ObjectCreation;
@@ -111,6 +112,7 @@ public static class ObjectHelper
         Entity entity = builder.Build();
 
         T prefabComponent = entity.gameObject.AddComponent<T>();
+        prefabComponent.InitializePrefab(variant);
 
         ObjectCache.Entities.Add(entity.name, entity);
 
@@ -126,6 +128,7 @@ public static class ObjectHelper
         {
             throw new DirectoryNotFoundException($"{pather} could not be found.");
         }
+
         using BinaryReader reader = new(File.OpenRead(pather));
         BaldiRoomAsset formatAsset = BaldiRoomAsset.Read(reader);
         asset = LevelImporter.CreateRoomAsset(formatAsset, addPadding);
@@ -281,5 +284,54 @@ public static class ObjectHelper
         T result = builder.Build();
         result.InitializePrefab(variant);
         return result;
+    }
+
+    public static SodaMachine CreateVendingMachine(
+    string name,
+    ItemObject requiredItem,
+    Material face,
+    Material faceOut,
+    ItemObject item,
+    int uses = 1,
+    WeightedItemObject[] potentialItems = null) //straight outta advanced with some modifications sorry
+    {
+        SodaMachine instance = Object.Instantiate(AssetHelper.LoadAsset<SodaMachine>("ZestyMachine"));
+        instance.gameObject.name = name;
+        instance.gameObject.ConvertToPrefab(true);
+        MeshRenderer component = instance.GetComponent<MeshRenderer>();
+        Material[] materials = component.materials;
+        materials[1] = face;
+        component.materials = materials;
+        Traverse.Create(instance).Field(nameof(requiredItem)).SetValue(requiredItem);
+        Traverse.Create(instance).Field(nameof(item)).SetValue(item);
+        Traverse.Create(instance).Field("meshRenderer").SetValue(component);
+        Traverse.Create(instance).Field("outOfStockMat").SetValue(faceOut);
+        Traverse.Create(instance).Field("usesLeft").SetValue(uses);
+        if (potentialItems != null)
+            Traverse.Create(instance).Field(nameof(potentialItems)).SetValue(potentialItems);
+        ObjectCache.Objects.Add(name, instance.gameObject);
+        return instance;
+    }
+
+    public static Material CreateMats(string key, string baseMatName, Texture2D tex)
+    {
+        AssetCache.mats.Add(key, new(AssetCache.mats[baseMatName]));
+        AssetCache.mats[key].mainTexture = tex;
+        return AssetCache.mats[key: key];
+    }
+
+    public static TTarget CreateButton<TSource, TTarget>(string name, GameObject sourcePre, int var = 1) where TSource : GameButtonBase where TTarget : TSource
+    {
+        GameObject @object = Object.Instantiate(sourcePre);
+        @object.ConvertToPrefab(true);
+        @object.name = name;
+        @object.SwapComponent<TSource, TTarget>();
+        TTarget component = @object.GetComponent<TTarget>();
+        if (component is IPrefab prefab)
+        {
+            prefab.InitializePrefab(variant: var);
+        }
+        ObjectCache.Objects.Add(@object.name, @object);
+        return component;
     }
 }

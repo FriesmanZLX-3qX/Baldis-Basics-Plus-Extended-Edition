@@ -80,6 +80,13 @@ namespace BaldisBasicsPlusExtendedEdition.Game.Objects
             Rigidbody _unnecessaryAtTheLeast = box.gameObject.AddComponent<Rigidbody>();
             _unnecessaryAtTheLeast.isKinematic = true;
             _unnecessaryAtTheLeast.useGravity = false;
+            GameObject _again = new("Buffer");
+            _again.transform.SetParent(this.transform, false);
+            BoxCollider _buff = _again.AddComponent<BoxCollider>();
+            _buff.size = new(1.5f, 1.5f, 1.5f);
+            _buff.gameObject.layer = LayerMask.NameToLayer("Default");
+            _buff.isTrigger = false;
+            _buff.name = "Default";
         }
 
         private void Begin()
@@ -136,7 +143,7 @@ namespace BaldisBasicsPlusExtendedEdition.Game.Objects
             e.Teleport(_IChoose.RandomCenterWorldPosition);
             _tempEntityAudMan = e.gameObject.GetComponentInChildren<PropagatedAudioManager>() ?? e.gameObject.GetComponent<PropagatedAudioManager>();
             if (_tempEntityAudMan is null) return;
-            _tempEntityAudMan.PlaySingle(AssetCache.soundObjs["teleport"]);
+            else _tempEntityAudMan.PlaySingle(AssetCache.soundObjs["teleport"]);
         }
     }
 }

@@ -9,7 +9,7 @@ internal class DieProjectile : BaseProjectile
     private List<Type> effects;
     public override void InitializePrefab(int variant)
     {
-        base.InitializePrefab(variant);
+        base.InitializePrefab(1);
     }
 
     protected override void VirtualAwake()

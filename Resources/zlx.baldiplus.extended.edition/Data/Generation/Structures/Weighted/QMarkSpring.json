@@ -1,0 +1,8 @@
+{
+    "prefab": "QMarkSpring",
+    "weight": 120,
+    "min": 4,
+    "max": 18,
+    "enabled": true,
+    "bannedFloors": ["F1", "F2"]
+}

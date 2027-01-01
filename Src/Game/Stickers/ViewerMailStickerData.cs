@@ -1,5 +1,5 @@
 ﻿using MTM101BaldAPI;
-namespace BaldisBasicsPlusExtendedEdition.Game;
+namespace BaldisBasicsPlusExtendedEdition.Game.Stickers;
 
 public class ViewerMailStickerData : VanillaCompatibleExtendedStickerData, IPrefab
 {

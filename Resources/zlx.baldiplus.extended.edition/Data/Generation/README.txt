@@ -7,5 +7,5 @@ and be careful of:
 
 - please do not change the prefab. what do you even want with it?
 
-- in forced or weighted structures, the "min" and "max" means the minimum and maximum amount of objects created by the StructureBuilder.
+- in forced or weighted structures, the "min" and "max" means the minimum and maximum amount of objects created by the StructureBuilder. 
 

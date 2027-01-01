@@ -20,7 +20,7 @@ namespace BaldisBasicsPlusExtendedEdition.Compatibility
 
         private static void InitializeVisuals()
         {
-            #region Extended Math Machine
+            #region Activities
             GameObject visual = EditorInterface.CloneToPrefabStripMonoBehaviors(ObjectCache.Objects["extended_math_machine"]);
             BoxCollider box = visual.transform.Find("Model").GetComponent<BoxCollider>();
             visual.layer = 13;
@@ -36,12 +36,12 @@ namespace BaldisBasicsPlusExtendedEdition.Compatibility
             LevelStudioPlugin.Instance.activityDisplays.Add("ext_math_machine", visual);
             #endregion
 
-            #region Star Orb
-            GameObject visual1 = EditorInterface.CloneToPrefabStripMonoBehaviors(ObjectCache.Objects["starOrbPre"], new System.Type[2]
-            {
+            #region Objects
+            GameObject visual1 = EditorInterface.CloneToPrefabStripMonoBehaviors(ObjectCache.Objects["starOrbPre"],
+            [
                 typeof(BillboardUpdater),
             typeof(AnimatedSpriteRotator)
-            });
+            ]);
 
             BoxCollider box1 = visual1.GetComponent<BoxCollider>();
             if (box1 is null)
@@ -55,6 +55,8 @@ namespace BaldisBasicsPlusExtendedEdition.Compatibility
             interaction1.allowedRotations = RotateAxis.Pitch;
             interaction1.allowedAxis = MoveAxis.All;
             EditorInterface.AddObjectVisual("StarOrb", visual1, true);
+            EditorInterface.AddObjectVisual("die_machine", ObjectCache.Objects["die_machine"], true);
+            EditorInterface.AddObjectVisualWithCustomBoxCollider("qMarkSpring", ObjectCache.Objects["qMarkSpringPre"], new(2f, 4.5f, 1f), new(0.5f, 1));
             #endregion
         }
 
@@ -71,8 +73,8 @@ namespace BaldisBasicsPlusExtendedEdition.Compatibility
 
         private static void InitializeOther()
         {
-            LevelStudioPlugin.Instance.selectableStickers.Add("viewer_mail");
-            LevelStudioPlugin.Instance.stickerSprites.Add("viewer_mail", AssetCache.sprites["viewerMailSticker"]);
+            LevelStudioPlugin.Instance.selectableStickers.Add("ViewerMail");
+            LevelStudioPlugin.Instance.stickerSprites.Add("ViewerMail", AssetCache.sprites["viewerMailSticker"]);
         }
 
         private static void InitializeTools(EditorMode mode, bool vanillaCompliant)
@@ -81,6 +83,8 @@ namespace BaldisBasicsPlusExtendedEdition.Compatibility
             EditorInterfaceModes.AddToolToCategory(mode, "rooms", new RoomTool("ExtendedClass", AssetCache.sprites["editor_extendedclass"]));
             EditorInterfaceModes.AddToolToCategory(mode, "structures", new ObjectToolNoRotation("StarOrb", AssetCache.sprites["editor_starOrb"], 5f));
             EditorInterfaceModes.AddToolToCategory(mode, "rooms", new RoomTool("OldLibrary", AssetCache.sprites["editor_oldlibrary"]), true);
+            EditorInterfaceModes.AddToolToCategory(mode, "objects", new ObjectTool("die_machine", AssetCache.sprites["editor_diemachine"]));
+            EditorInterfaceModes.AddToolToCategory(mode, "structures", new ObjectToolNoRotation("qMarkSrping", AssetCache.sprites["editor_qmarkspring"]));
         }
     }
 }

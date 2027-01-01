@@ -10,4 +10,5 @@ internal static class AssetCache
     public static Dictionary<string, AudioClip> clips = [];
     public static Dictionary<string, SoundObject> soundObjs = [];
     public static Dictionary<string, VideoData> videos = [];
+    public static Dictionary<string, Material> mats = [];
 }

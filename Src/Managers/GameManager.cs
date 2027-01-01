@@ -16,6 +16,9 @@ using BaldisBasicsPlusExtendedEdition.Game.Objects;
 using BaldisBasicsPlusExtendedEdition.Game.Structures;
 using System.Linq;
 using BaldisBasicsPlusExtendedEdition.Game;
+using BaldisBasicsPlusExtendedEdition.Game.Buttons;
+using BaldisBasicsPlusExtendedEdition.Game.Stickers;
+using Mono.Cecil;
 namespace BaldisBasicsPlusExtendedEdition.Managers;
 
 internal static class GameManager
@@ -26,20 +29,32 @@ internal static class GameManager
     private static List<PotentialItemGenerationData> potentialItemGenerationData = [];
     private static List<PosterGenerationData> posterGenerationData = [];
     private static List<ForcedStructureGenerationData> forcedStructureGenerationData = [];
+    private static List<WeightedEnvironmentObjectData> weightedEnvironmentObjectData = [];
     private static ViewerMailStickerData viewerMailSticker;
     private static List<PotentialStickerData> potentialStickerData = [];
+    private static ExtendedRoomAsset ExtendedClass2;
+    private static ExtendedRoomAsset ExtendedClass3;
+    private static List<WeightedStructureGenerationData> weightedStructureGenerationData = [];
     internal static void Initialize()
     {
+        VanillaRetriever.Initialize();
+        InitializeMaterials();
+        InitializeItems();
         InitializeObjects();
         InitializeRooms();
         InitializeEffects();
-        InitializeItems();
         InitializeEntities();
         InitializePosters();
         InitializeVideos();
         InitializeStickers();
         DeserializeData();
         GeneratorManagement.Register(ExtendedPlugin.Instance, GenerationModType.Addend, GenerateObjects);
+    }
+
+    private static void InitializeMaterials()
+    {
+        ObjectHelper.CreateMats("die_machine", "zestyMachine", AssetCache.textures["machine_die"]);
+        ObjectHelper.CreateMats("die_machine_out", "zestyMachine", AssetCache.textures["machine_die_out"]);
     }
 
     private static void InitializeObjects()
@@ -62,10 +77,25 @@ internal static class GameManager
         #region Basic Objects
         ObjectHelper.CreatePrefab<StarOrb>("StarOrb", "starOrbPre");
         LevelLoaderPlugin.Instance.basicObjects.Add("StarOrb", ObjectCache.Objects["starOrbPre"]);
+        QMarkSpring ok = ObjectHelper.CreatePrefab<QMarkSpring>("QMarkSpring", "qMarkSpringPre");
+        LevelLoaderPlugin.Instance.tileBasedObjectPrefabs.Add("qMarkSpring", (TileBasedObject)ok);
+        LevelLoaderPlugin.Instance.basicObjects.Add("qMarkSpring", ObjectCache.Objects["qMarkStringPre"]);
         #endregion
 
         #region Structures
         ObjectHelper.CreateStructureBuilder<Structure_StarOrbSpawner>("StarOrbSpawner", "StarOrbSpawner");
+        ObjectHelper.CreateStructureBuilder<Structure_QMarkSpring>("QMarkSpring", "QMarkSpring");
+        #endregion
+
+        #region Machines
+        ObjectHelper.CreateVendingMachine("die_machine", ItemMetaStorage.Instance.FindByEnum(Items.Quarter).itemObjects[0], AssetCache.mats["die_machine"], AssetCache.mats["die_machine_out"], dieItem, 3);
+        LevelLoaderPlugin.Instance.basicObjects.Add("die_machine", ObjectCache.Objects["die_machine"]);
+        #endregion
+
+        #region Buttons
+        ObjectHelper.CreateButton<GameButton, AnonymousButton>("AnonymousButton", ObjectCache.Objects["button"]);
+        ObjectHelper.CreateButton<GameLever, AnonymousButtonAsLever>("AnonymousButtonAsLever", ObjectCache.Objects["lever"]);
+        ObjectHelper.CreateButton<GameValve, AnonymousButtonAsValve>("AnonymousButtonAsValve", ObjectCache.Objects["valve"]);
         #endregion
     }
 
@@ -84,6 +114,8 @@ internal static class GameManager
     {
         ObjectHelper.CreatePosterObject("hnt_extendedmathmachine", AssetCache.textures["poster_hnt_extendedmathmachine"], []);
         LevelLoaderPlugin.Instance.posterAliases.Add("hnt_extendedmathMachine", ObjectCache.Posters["hnt_extendedmathmachine"]);
+        ObjectHelper.CreatePosterObject("txt_warning", AssetCache.textures["poster_txt_warning"], []);
+        LevelLoaderPlugin.Instance.posterAliases.Add("txt_warning", ObjectCache.Posters["txt_warning"]);
     }
 
     private static void InitializeRooms()
@@ -92,7 +124,7 @@ internal static class GameManager
         LevelLoaderPlugin.Instance.roomTextureAliases.Add("ExtendedClass_Floor", AssetCache.textures["ext_extendedclass_floor"]);
         LevelLoaderPlugin.Instance.roomTextureAliases.Add("ExtendedClass_Wall", AssetCache.textures["ext_extendedclass_wall"]);
         LevelLoaderPlugin.Instance.roomTextureAliases.Add("ExtendedClass_Ceiling", AssetCache.textures["ext_extendedclass_ceiling"]);
-        StandardDoorMats extendedDoorMat = ObjectCreators.CreateDoorDataObject("ExtendedClass_DoorMats", AssetCache.textures["ext_door_open"], AssetCache.textures["ext_door_closed"]);
+        StandardDoorMats extendedDoorMat = ObjectCreators.CreateDoorDataObject("ExtendedClass_DoorMats", AssetCache.textures["ext_door_open"], AssetCache.textures["ext_door_closed"], "101\nExtended", MTM101BaldAPI.UI.BaldiFonts.BoldComicSans12, ObjectHelper.extendedClassCol);
         RoomSettings Ext_Class_Settings = new(RoomCategory.Class, RoomType.Room, ObjectHelper.extendedClassCol, extendedDoorMat, ObjectHelper.CreateMapMaterial("ExtendedClassBG", AssetCache.textures["ext_class_bg"]));
         LevelLoaderPlugin.Instance.roomSettings.Add("ExtendedClass", Ext_Class_Settings);
         #endregion
@@ -106,8 +138,11 @@ internal static class GameManager
         (AccessTools.Field(typeof(RoomFunctionContainer), "functions").GetValue(LibraryFunctionContainer) as List<RoomFunction>).Add(_neededFunction);
         LevelLoaderPlugin.Instance.roomSettings["OldLibrary"].container = LibraryFunctionContainer;
         #endregion d
+
         #region RBPL Assignments
         ObjectHelper.LoadRoom(out ExtendedClass1, "Assets/Rooms/extendedclass_1.rbpl", true);
+        ObjectHelper.LoadRoom(out ExtendedClass2, "Assets/Rooms/extendedclass_2.rbpl", true);
+        ObjectHelper.LoadRoom(out ExtendedClass3, "Assets/Rooms/extendedclass_3.rbpl", true);
         #endregion
     }
 
@@ -120,8 +155,8 @@ internal static class GameManager
             .SetEnum(EnumHolder.ViewerMail)
             .SetEnum("ViewerMail"));
         EnumHolder.ViewerMail = viewerMailSticker.sticker;
-        ObjectCache.Stickers["viewer_mail"] = EnumHolder.ViewerMail;
-        LevelLoaderPlugin.Instance.stickerAliases.Add("viewer_mail", EnumHolder.ViewerMail);
+        ObjectCache.Stickers["ViewerMail"] = EnumHolder.ViewerMail;
+        LevelLoaderPlugin.Instance.stickerAliases.Add("ViewerMail", EnumHolder.ViewerMail);
             
     }
 
@@ -139,6 +174,9 @@ internal static class GameManager
         posterGenerationData = DataLoader.LoadDirectory<PosterGenerationData>("Posters");
         forcedStructureGenerationData = DataLoader.LoadDirectory<ForcedStructureGenerationData>("Structures/Forced");
         potentialStickerData = DataLoader.LoadDirectory<PotentialStickerData>("Stickers");
+        weightedEnvironmentObjectData = DataLoader.LoadDirectory<WeightedEnvironmentObjectData>("EnvironmentObjects/Weighted");
+        weightedStructureGenerationData = DataLoader.LoadDirectory<WeightedStructureGenerationData>("Structures/Weighted");
+
     }
 
     private static void InitializeEffects()
@@ -152,8 +190,8 @@ internal static class GameManager
 
     private static void GenerateObjects(string floorName, int num, SceneObject scene)
     {
-            CustomLevelObject[] objects = scene.GetCustomLevelObjects();
-            for (int i = 0; i < objects.Length; i++)
+        CustomLevelObject[] objects = scene.GetCustomLevelObjects();
+        for (int i = 0; i < objects.Length; ++i)
             {
                 CustomLevelObject level = objects[i];
                 if (level.IsModifiedByMod(ExtendedPlugin.Instance.Info)) continue;
@@ -173,7 +211,7 @@ internal static class GameManager
                             selection = itm,
                             weight = data.weight
                         });
-                        break;
+                        continue;
                     }
 
                     else foreach (string ok in data.bannedFloors)
@@ -203,7 +241,7 @@ internal static class GameManager
                             selection = poster,
                             weight = data.weight
                         });
-                        break;
+                    continue;
                     }
                     else foreach (string real in data.bannedFloors)
                     {   
@@ -215,8 +253,8 @@ internal static class GameManager
                                 weight = data.weight
                             });
                         }
-                    }
                 }
+            }
 
             foreach (ForcedStructureGenerationData data in forcedStructureGenerationData) ///why are you tough to beat
             {
@@ -236,7 +274,7 @@ internal static class GameManager
                             minMax = [new(data.min, data.max)]
                         }
                     });
-                    break;
+                    continue;
                 }
 
                 bool isBanned = data.bannedFloors.Any(floor => floor switch
@@ -260,19 +298,89 @@ internal static class GameManager
                 }
             }
 
+            foreach (WeightedStructureGenerationData data in weightedStructureGenerationData)
+            {
+                if (data.weight <= 0 || !data.enabled) continue;
+                if (ObjectCache.Structures.TryGetValue(data.prefab, value: out StructureBuilder builder))
+                {
+                    Debug.LogWarning($"failed finding {data.prefab} because it is not listed in the dictionary.");
+                    continue;
+                }
+                if (data.bannedFloors.Contains("none"))
+                {
+                    level.potentialStructures.AddToArray(new()
+                    {
+                        selection = new()
+                        {
+                            prefab = builder,
+                            parameters = new()
+                            {
+                                minMax = [new(data.min, data.max)]
+                            }
+                        },
+
+                        weight = data.weight
+                    });
+                    continue;
+                }
+                bool isBanned = data.bannedFloors.Any(floor => floor switch
+                {
+                    "Factory" => level.type == LevelType.Factory,
+                    "Maintenance" => level.type == LevelType.Maintenance,
+                    "Laboratory" => level.type == LevelType.Laboratory,
+                    _ => floorName.StartsWith(floor)
+                });
+                if (!isBanned)
+                {
+
+                    level.potentialStructures.AddToArray(new()
+                    {
+                        selection = new()
+                        {
+                            prefab = builder,
+                            parameters = new()
+                            {
+                                minMax = [new(data.min, data.max)]
+                            }
+                        },
+
+                        weight = data.weight
+                    });
+                }
+            }
+
             foreach (PotentialStickerData data in potentialStickerData)
             {
                 if (data.weight <= 0 || !data.enabled) continue;
-                if (!ObjectCache.Stickers.TryGetValue(data.Enum, out Sticker val)) continue;
+                if (!ObjectCache.Stickers.TryGetValue(data.Enum, out Sticker val))
+                {
+                    Debug.Log($"Finding for {data.Enum} failed."); continue;
+                }
                 scene.potentialStickers.AddToArray(new(val, data.weight));
             }
 
-                scene.shopItems = scene.shopItems.AddToArray(new()
+            foreach (WeightedEnvironmentObjectData data in weightedEnvironmentObjectData)
+            {
+                if (!data.enabled) continue;
+                if (!ObjectCache.Objects.TryGetValue(data.prefab, out GameObject value))
+                {
+                    Debug.Log($"cannot find for {data.prefab} because it is not listed in the dictionary.");
+                    continue;
+                }
+                StructureWithParameters target = System.Array.Find(level.forcedStructures, x => x.prefab == ObjectCache.weightedBuilder);
+                if (target is null) continue;
+                target.parameters.prefab = target.parameters.prefab.AddToArray(new()
+                {
+                    selection = value,
+                    weight = data.weight
+                });
+            }
+
+            scene.shopItems = scene.shopItems.AddToArray(new()
                 {
                     selection = dieItem,
                     weight = 100
                 });
-                scene.mapPrice = 100;
                 for (int j = 0; j < level.roomGroup.Length; j++)
                 {
                     RoomGroup group = level.roomGroup[j];
@@ -285,6 +393,16 @@ internal static class GameManager
                                 selection = ExtendedClass1,
                                 weight = 200
                             });
+                        group.potentialRooms = group.potentialRooms.AddToArray(new()
+                        {
+                            selection = ExtendedClass2,
+                            weight = 100
+                        });
+                        group.potentialRooms = group.potentialRooms.AddToArray(new()
+                        {
+                            selection = ExtendedClass3,
+                            weight = 300
+                        });
                         }
                     }
                 }

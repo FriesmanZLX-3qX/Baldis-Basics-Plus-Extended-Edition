@@ -33,6 +33,9 @@
     <Reference Include="com.unity.multiplayer-hlapi.Runtime">
       <HintPath>Dependencies\com.unity.multiplayer-hlapi.Runtime.dll</HintPath>
     </Reference>
+    <Reference Include="CustomMainMenusAPI">
+      <HintPath>Dependencies\CustomMainMenusAPI.dll</HintPath>
+    </Reference>
     <Reference Include="HarmonyXInterop">
       <HintPath>Dependencies\HarmonyXInterop.dll</HintPath>
     </Reference>

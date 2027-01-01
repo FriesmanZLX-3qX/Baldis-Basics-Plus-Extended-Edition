@@ -1,0 +1,6 @@
+{
+    "poster": "txt_warning",
+    "weight": 100,
+    "bannedFloors": ["F2"],
+    "enabled": true
+}

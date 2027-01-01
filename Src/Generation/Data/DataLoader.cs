@@ -8,7 +8,7 @@ namespace BaldisBasicsPlusExtendedEdition.Generation.Data
 {
     public static class DataLoader
     {
-        internal static List<T> LoadDirectory<T>(string subdirectory)
+        public static List<T> LoadDirectory<T>(string subdirectory)
         {
             List<T> data = [];
             string directory = Path.Combine(AssetLoader.GetModPath(ExtendedPlugin.Instance), "Data/Generation", subdirectory);

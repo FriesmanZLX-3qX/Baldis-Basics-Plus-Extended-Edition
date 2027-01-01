@@ -82,7 +82,6 @@ public class ViewerMail : MonoBehaviour
         Debug.LogError($"An exception occured while playing video! {message}");
         isPlaying = false;
         this.Cleanup();
-        CoreGameManager.Instance.disablePause = false;
         OnPlaybackFinished?.Invoke();
     }
 
@@ -90,7 +89,6 @@ public class ViewerMail : MonoBehaviour
     {
         isPlaying = false;
         this.Cleanup();
-        CoreGameManager.Instance.disablePause = false;
         OnPlaybackFinished?.Invoke();
     }
 

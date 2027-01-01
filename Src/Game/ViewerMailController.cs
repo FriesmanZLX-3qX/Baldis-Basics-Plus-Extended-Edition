@@ -37,7 +37,6 @@ public class ViewerMailController : MonoBehaviour
         cgm = Singleton<CoreGameManager>.Instance;
         this.BeginRescueLikeAHero();
         cgm.Pause(false);
-        cgm.disablePause = true;
         return true;
     }
 
@@ -80,7 +79,6 @@ public class ViewerMailController : MonoBehaviour
             baldi.Distract();
         }
         cgm?.Pause(false);
-        cgm.disablePause = false;
         nextActivation = Time.time + cooldown;
         current = null;
         IsPlaying = false;
